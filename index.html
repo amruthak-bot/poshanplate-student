@@ -3,47 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PoshanPlate: what to eat in the mess today</title>
-<meta name="description" content="PoshanPlate student view: today's hostel mess menu, the dish that gives you the most protein, iron or fibre for the money, and a one-tap rating.">
+<title>PoshanPlate: score the mess menu, swap the weak dishes</title>
+<meta name="description" content="PoshanPlate for the mess manager: a week's menu scored out of 100 on protein, iron and fibre per rupee, weak dishes flagged, like-for-like swaps that score higher for the same or a little more money, and a before and after view of the week.">
 <meta name="theme-color" content="#faf6ef">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231e6b4f'/><circle cx='50' cy='50' r='26' fill='none' stroke='%23faf6ef' stroke-width='8'/><circle cx='50' cy='50' r='7' fill='%23e8a33d'/></svg>">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="site-top">
-  <div class="brand"><span class="brand-mark" aria-hidden="true"></span>PoshanPlate<span class="brand-sub">student view</span></div>
-  <div class="date" id="today"></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span>PoshanPlate<span class="brand-sub">mess view</span></div>
+  <div class="week" id="week-label"></div>
 </header>
 
 <main>
-  <section class="card hero" aria-labelledby="pick-name">
-    <p class="eyebrow" id="pick-eyebrow">Best protein for your rupee</p>
-    <h1 class="pick-name" id="pick-name">Loading the menu</h1>
-    <p class="pick-line" id="pick-line"></p>
-    <dl class="pick-stats" id="pick-stats"></dl>
+  <section class="card summary" aria-labelledby="summary-heading">
+    <h1 class="summary-title" id="summary-heading">This week's menu</h1>
+    <div class="scores">
+      <div class="score-block">
+        <p class="score-label">Poshan Score</p>
+        <p class="score-value"><span id="score-before">0</span><span class="arrow" aria-hidden="true">→</span><span class="after" id="score-after">0</span></p>
+        <p class="score-note">average dish, out of 100</p>
+      </div>
+      <div class="score-block">
+        <p class="score-label">Cost per plate</p>
+        <p class="score-value">₹<span id="cost-before">0</span><span class="arrow" aria-hidden="true">→</span><span class="after">₹<span id="cost-after">0</span></span></p>
+        <p class="score-note" id="cost-note">typical Bengaluru prices</p>
+      </div>
+    </div>
+    <div class="summary-actions">
+      <button type="button" class="btn primary" id="apply-all">Apply all swaps</button>
+      <button type="button" class="btn" id="undo-all">Undo</button>
+    </div>
+    <div class="cap-row">
+      <label for="cap">Allow up to <b>₹<span id="cap-val">10</span></b> more per plate</label>
+      <input type="range" id="cap" min="0" max="20" step="5" value="10" aria-describedby="cap-help">
+      <p class="hint" id="cap-help">A swap is only suggested if it scores higher and costs no more than this over the dish it replaces.</p>
+    </div>
   </section>
 
   <div class="controls">
-    <div class="segmented" role="group" aria-label="Rank the menu by" id="lens-tabs"></div>
-    <button type="button" class="chip" id="veg-toggle" aria-pressed="false">Veg only</button>
+    <div class="segmented" role="group" aria-label="Which dishes to show" id="diet-tabs">
+      <button type="button" data-diet="all" aria-pressed="true">Veg + non-veg</button>
+      <button type="button" data-diet="veg" aria-pressed="false">Veg only</button>
+    </div>
   </div>
 
-  <section class="card plate" aria-labelledby="plate-heading">
-    <div class="plate-head">
-      <h2 id="plate-heading">A plate under <span class="nowrap">₹<span id="budget-val">70</span></span></h2>
-      <span class="plate-total" id="plate-total"></span>
-    </div>
-    <input type="range" id="budget" min="40" max="140" step="10" value="70" aria-label="Your budget in rupees">
-    <ul class="plate-list" id="plate-list"></ul>
+  <section aria-labelledby="swaps-heading">
+    <h2 class="section-title" id="swaps-heading">Weak dishes and swaps <span class="count" id="swaps-count"></span></h2>
+    <ul class="swaps" id="swaps"></ul>
   </section>
 
-  <h2 class="section-title">Today's menu <span class="count" id="menu-count"></span></h2>
-  <ul class="menu" id="menu"></ul>
+  <section aria-labelledby="menu-heading">
+    <h2 class="section-title" id="menu-heading">The week <span class="count" id="menu-count"></span></h2>
+    <div id="menu"></div>
+  </section>
 
   <details class="note">
-    <summary>How these numbers are made</summary>
-    <p>Each dish carries protein, iron and fibre for one typical mess serving. The values are estimates built from IFCT 2017 (ICMR-NIN Indian Food Composition Tables) figures for the raw ingredients, scaled to normal hostel portion sizes and rounded. They are not lab measurements of your mess's food, and your cook's portions will differ. Treat them as a rough guide to which dish is the better buy, not as a health record.</p>
-    <p>Prices are typical Bengaluru hostel mess prices, editable in <code>app.js</code>. Ratings stay on this phone only: there is no server in this build.</p>
+    <summary>How the score is made, and what is estimated</summary>
+    <p>Each dish is scored out of 100 on how much of a per-meal target it covers: protein 18 g, iron 6.3 mg, fibre 12 g, weighted 40 / 30 / 30. Those targets are one third of adult daily needs in ICMR-NIN 2020, with iron set for women aged 19 to 29, the group most often low on iron.</p>
+    <p>Nutrition values are <b>estimates</b>, built from IFCT 2017 (ICMR-NIN Indian Food Composition Tables) figures for the raw ingredients, scaled to normal hostel portion sizes and rounded. They are not lab measurements of your kitchen's food, and your cook's portions will differ.</p>
+    <p>Prices are <b>typical Bengaluru mess prices</b>, not this mess's own rates. Edit them in <code>app.js</code> and every score, swap and total follows. Nothing here has been measured in a real mess yet.</p>
+    <p>Curd, buttermilk and fruit are shown but not scored, so a drink never drags the week down. Swaps are like-for-like only: a rice dish for a rice dish, a side for a side. A veg dish is only offered veg swaps. Curd rice, curd, buttermilk and fruit are never swapped. Swaps accepted here stay on this device.</p>
   </details>
 </main>
 
