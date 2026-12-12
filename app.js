@@ -172,8 +172,9 @@ function suggestions() {
   });
 
   /* Weakest dish first, so the best swaps land where the menu needs them most.
-     A dish is not suggested more than twice in a week, and not twice in one day,
-     so the manager gets a menu of changes rather than the same swap over and over. */
+     Repeats are discouraged rather than forbidden: a target already used twice this
+     week, or once today, is penalised, so the list stays varied but a genuinely
+     better swap is still allowed through. */
   const MAX_REPEAT = 2;
   const REPEAT_COST = 10;
   pool.sort(function (a, b) { return a.base - b.base || a.dayIndex - b.dayIndex || a.key.localeCompare(b.key); });
