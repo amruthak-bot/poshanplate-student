@@ -1,279 +1,333 @@
 'use strict';
 
-/* PoshanPlate student view
-   One screen for a hostel mess: today's menu, the best dish for the money,
-   a plate that fits your budget, and a one-tap rating.
+/* PoshanPlate, mess view.
+   Scores a week of mess menus out of 100 on protein, iron and fibre per rupee,
+   flags the weak dishes, suggests like-for-like swaps that score higher for the
+   same or a little more money, and shows the week before and after.
 
-   Numbers: protein, iron and fibre per typical serving, estimated from
-   IFCT 2017 (ICMR-NIN) composition figures for the raw ingredients scaled to
-   hostel portion sizes. Estimates, not measurements. Prices are typical
-   Bengaluru mess prices and are meant to be edited by whoever runs it. */
+   Nutrition: estimates built from IFCT 2017 (ICMR-NIN) raw-ingredient figures at
+   hostel portion sizes. Prices: typical Bengaluru mess prices. Neither is
+   measured, and the app says so. */
 
-const LENSES = [
-  { id: 'protein', label: 'Protein', unit: 'g', field: 'protein' },
-  { id: 'iron', label: 'Iron', unit: 'mg', field: 'iron' },
-  { id: 'fibre', label: 'Fibre', unit: 'g', field: 'fibre' }
-];
+const TARGETS = { protein: 18, iron: 6.3, fibre: 12 };
+const WEIGHTS = { protein: 0.4, iron: 0.3, fibre: 0.3 };
+const WEAK_BELOW = 35;
+const MIN_GAIN = 8;
 
-// 0 = Sunday ... 6 = Saturday
-const MENU = {
-  0: [
-    { id: 'sun-pulao', name: 'Veg pulao', veg: true, price: 40, protein: 7.0, iron: 1.9, fibre: 2.6, kcal: 380 },
-    { id: 'sun-paneer', name: 'Paneer butter masala with 2 chapati', veg: true, price: 65, protein: 15.0, iron: 2.6, fibre: 3.2, kcal: 520 },
-    { id: 'sun-curd-rice', name: 'Curd rice', veg: true, price: 30, protein: 6.0, iron: 0.6, fibre: 0.9, kcal: 300 },
-    { id: 'sun-fruit', name: 'Fruit bowl', veg: true, price: 30, protein: 1.2, iron: 0.6, fibre: 3.5, kcal: 110 },
-    { id: 'sun-chicken-biryani', name: 'Chicken biryani', veg: false, price: 85, protein: 24.0, iron: 1.8, fibre: 1.6, kcal: 560 },
-    { id: 'sun-egg-curry', name: 'Egg curry, 2 eggs', veg: false, price: 40, protein: 13.5, iron: 2.4, fibre: 0.6, kcal: 290 }
-  ],
-  1: [
-    { id: 'mon-sambar-rice', name: 'Rice with sambar', veg: true, price: 35, protein: 8.5, iron: 1.8, fibre: 2.4, kcal: 420 },
-    { id: 'mon-rasam-rice', name: 'Rasam rice', veg: true, price: 20, protein: 4.5, iron: 1.0, fibre: 1.2, kcal: 260 },
-    { id: 'mon-cabbage', name: 'Cabbage palya', veg: true, price: 15, protein: 1.8, iron: 0.7, fibre: 2.6, kcal: 90 },
-    { id: 'mon-curd-rice', name: 'Curd rice', veg: true, price: 30, protein: 6.0, iron: 0.6, fibre: 0.9, kcal: 300 },
-    { id: 'mon-chapati-aloo', name: 'Chapati with aloo curry', veg: true, price: 30, protein: 7.2, iron: 2.1, fibre: 3.6, kcal: 330 },
-    { id: 'mon-buttermilk', name: 'Buttermilk, 200 ml', veg: true, price: 10, protein: 3.2, iron: 0.1, fibre: 0.0, kcal: 60 },
-    { id: 'mon-egg-curry', name: 'Egg curry, 2 eggs', veg: false, price: 40, protein: 13.5, iron: 2.4, fibre: 0.6, kcal: 290 },
-    { id: 'mon-chicken', name: 'Chicken curry, 3 pieces', veg: false, price: 75, protein: 22.0, iron: 1.6, fibre: 0.4, kcal: 340 }
-  ],
-  2: [
-    { id: 'tue-rajma', name: 'Rajma chawal', veg: true, price: 45, protein: 13.0, iron: 3.4, fibre: 7.5, kcal: 470 },
-    { id: 'tue-palak-paneer', name: 'Palak paneer with 2 chapati', veg: true, price: 55, protein: 14.0, iron: 3.0, fibre: 3.4, kcal: 420 },
-    { id: 'tue-beans', name: 'Beans palya', veg: true, price: 15, protein: 2.2, iron: 1.1, fibre: 3.0, kcal: 95 },
-    { id: 'tue-lemon-rice', name: 'Lemon rice', veg: true, price: 25, protein: 4.8, iron: 1.1, fibre: 1.4, kcal: 320 },
-    { id: 'tue-curd', name: 'Curd, 150 g', veg: true, price: 15, protein: 5.4, iron: 0.2, fibre: 0.0, kcal: 100 },
-    { id: 'tue-chicken', name: 'Chicken curry, 3 pieces', veg: false, price: 75, protein: 22.0, iron: 1.6, fibre: 0.4, kcal: 340 }
-  ],
-  3: [
-    { id: 'wed-dal-rice', name: 'Rice with toor dal', veg: true, price: 35, protein: 9.2, iron: 2.2, fibre: 3.2, kcal: 430 },
-    { id: 'wed-kootu', name: 'Kootu with 2 chapati', veg: true, price: 30, protein: 8.0, iron: 2.4, fibre: 4.4, kcal: 320 },
-    { id: 'wed-beetroot', name: 'Beetroot palya', veg: true, price: 15, protein: 2.0, iron: 1.3, fibre: 2.8, kcal: 85 },
-    { id: 'wed-poha', name: 'Poha', veg: true, price: 25, protein: 4.6, iron: 1.6, fibre: 1.5, kcal: 270 },
-    { id: 'wed-curd-rice', name: 'Curd rice', veg: true, price: 30, protein: 6.0, iron: 0.6, fibre: 0.9, kcal: 300 },
-    { id: 'wed-egg-bhurji', name: 'Egg bhurji, 2 eggs', veg: false, price: 40, protein: 12.5, iron: 2.2, fibre: 0.3, kcal: 240 },
-    { id: 'wed-fish', name: 'Fish curry with rice', veg: false, price: 80, protein: 20.0, iron: 1.4, fibre: 1.2, kcal: 450 }
-  ],
-  4: [
-    { id: 'thu-chana', name: 'Chana masala with rice', veg: true, price: 45, protein: 12.6, iron: 3.8, fibre: 7.0, kcal: 460 },
-    { id: 'thu-chole-chapati', name: 'Chole with 2 chapati', veg: true, price: 45, protein: 13.0, iron: 4.0, fibre: 7.2, kcal: 430 },
-    { id: 'thu-carrot', name: 'Carrot palya', veg: true, price: 15, protein: 1.6, iron: 0.9, fibre: 3.2, kcal: 80 },
-    { id: 'thu-curd-rice', name: 'Curd rice', veg: true, price: 30, protein: 6.0, iron: 0.6, fibre: 0.9, kcal: 300 },
-    { id: 'thu-sprouts', name: 'Sprouts sundal', veg: true, price: 20, protein: 7.8, iron: 2.6, fibre: 4.5, kcal: 150 },
-    { id: 'thu-egg-curry', name: 'Egg curry, 2 eggs', veg: false, price: 40, protein: 13.5, iron: 2.4, fibre: 0.6, kcal: 290 }
-  ],
-  5: [
-    { id: 'fri-sambar-rice', name: 'Rice with sambar', veg: true, price: 35, protein: 8.5, iron: 1.8, fibre: 2.4, kcal: 420 },
-    { id: 'fri-chole-chapati', name: 'Chole with 2 chapati', veg: true, price: 45, protein: 13.0, iron: 4.0, fibre: 7.2, kcal: 430 },
-    { id: 'fri-usli', name: 'Beans usli', veg: true, price: 15, protein: 2.4, iron: 1.2, fibre: 3.4, kcal: 100 },
-    { id: 'fri-curd-rice', name: 'Curd rice', veg: true, price: 30, protein: 6.0, iron: 0.6, fibre: 0.9, kcal: 300 },
-    { id: 'fri-veg-biryani', name: 'Veg biryani', veg: true, price: 50, protein: 8.5, iron: 2.2, fibre: 2.8, kcal: 480 },
-    { id: 'fri-chicken', name: 'Chicken curry, 3 pieces', veg: false, price: 75, protein: 22.0, iron: 1.6, fibre: 0.4, kcal: 340 }
-  ],
-  6: [
-    { id: 'sat-rasam-rice', name: 'Rasam rice', veg: true, price: 20, protein: 4.5, iron: 1.0, fibre: 1.2, kcal: 260 },
-    { id: 'sat-bisi-bele', name: 'Bisi bele bath', veg: true, price: 40, protein: 9.0, iron: 2.5, fibre: 4.0, kcal: 430 },
-    { id: 'sat-chapati-aloo', name: 'Chapati with aloo palya', veg: true, price: 30, protein: 7.2, iron: 2.1, fibre: 3.6, kcal: 330 },
-    { id: 'sat-sundal', name: 'Sprouts sundal', veg: true, price: 20, protein: 7.8, iron: 2.6, fibre: 4.5, kcal: 150 },
-    { id: 'sat-curd-rice', name: 'Curd rice', veg: true, price: 30, protein: 6.0, iron: 0.6, fibre: 0.9, kcal: 300 },
-    { id: 'sat-ragi-mudde', name: 'Ragi mudde with saaru', veg: true, price: 30, protein: 6.5, iron: 3.2, fibre: 4.6, kcal: 340 },
-    { id: 'sat-egg-curry', name: 'Egg curry, 2 eggs', veg: false, price: 40, protein: 13.5, iron: 2.4, fibre: 0.6, kcal: 290 },
-    { id: 'sat-chicken-biryani', name: 'Chicken biryani', veg: false, price: 85, protein: 24.0, iron: 1.8, fibre: 1.6, kcal: 560 }
-  ]
+const DISHES = {
+  'rice-sambar':   { name: 'Rice with sambar', cat: 'rice', veg: true, price: 35, protein: 8.5, iron: 1.8, fibre: 2.4 },
+  'rasam-rice':    { name: 'Rasam rice', cat: 'rice', veg: true, price: 20, protein: 4.5, iron: 1.0, fibre: 1.2 },
+  'lemon-rice':    { name: 'Lemon rice', cat: 'rice', veg: true, price: 25, protein: 4.8, iron: 1.1, fibre: 1.4 },
+  'curd-rice':     { name: 'Curd rice', cat: 'rice', veg: true, price: 30, protein: 6.0, iron: 0.6, fibre: 0.9, noSwap: true },
+  'veg-pulao':     { name: 'Veg pulao', cat: 'rice', veg: true, price: 40, protein: 7.0, iron: 1.9, fibre: 2.6 },
+  'bisi-bele':     { name: 'Bisi bele bath', cat: 'rice', veg: true, price: 40, protein: 9.0, iron: 2.5, fibre: 4.0 },
+  'khichdi':       { name: 'Vegetable khichdi', cat: 'rice', veg: true, price: 30, protein: 9.0, iron: 2.6, fibre: 5.0 },
+  'rajma-chawal':  { name: 'Rajma chawal', cat: 'rice', veg: true, price: 45, protein: 13.0, iron: 3.4, fibre: 7.5 },
+  'chana-rice':    { name: 'Chana masala with rice', cat: 'rice', veg: true, price: 45, protein: 12.6, iron: 3.8, fibre: 7.0 },
+  'veg-biryani':   { name: 'Veg biryani', cat: 'rice', veg: true, price: 50, protein: 8.5, iron: 2.2, fibre: 2.8 },
+  'chicken-biryani': { name: 'Chicken biryani', cat: 'rice', veg: false, price: 85, protein: 24.0, iron: 1.8, fibre: 1.6 },
+  'fish-rice':     { name: 'Fish curry with rice', cat: 'rice', veg: false, price: 80, protein: 20.0, iron: 1.4, fibre: 1.2 },
+  'chapati-aloo':  { name: 'Chapati with aloo curry', cat: 'roti', veg: true, price: 30, protein: 7.2, iron: 2.1, fibre: 3.6 },
+  'chapati-chole': { name: 'Chapati with chole', cat: 'roti', veg: true, price: 45, protein: 13.0, iron: 4.0, fibre: 7.2 },
+  'chapati-paneer':{ name: 'Chapati with palak paneer', cat: 'roti', veg: true, price: 55, protein: 14.0, iron: 3.0, fibre: 3.4 },
+  'chapati-kootu': { name: 'Chapati with kootu', cat: 'roti', veg: true, price: 30, protein: 8.0, iron: 2.4, fibre: 4.4 },
+  'chapati-mixed': { name: 'Chapati with mixed veg', cat: 'roti', veg: true, price: 30, protein: 7.5, iron: 2.0, fibre: 4.2 },
+  'chana-masala':  { name: 'Chana masala', cat: 'curry', veg: true, price: 40, protein: 11.0, iron: 3.2, fibre: 6.0 },
+  'palak-paneer':  { name: 'Palak paneer', cat: 'curry', veg: true, price: 50, protein: 12.0, iron: 2.6, fibre: 2.8 },
+  'egg-curry':     { name: 'Egg curry, 2 eggs', cat: 'curry', veg: false, price: 40, protein: 13.5, iron: 2.4, fibre: 0.6 },
+  'chicken-curry': { name: 'Chicken curry, 3 pieces', cat: 'curry', veg: false, price: 75, protein: 22.0, iron: 1.6, fibre: 0.4 },
+  'fish-curry':    { name: 'Fish curry', cat: 'curry', veg: false, price: 60, protein: 18.0, iron: 1.2, fibre: 0.8 },
+  'cabbage-palya': { name: 'Cabbage palya', cat: 'side', veg: true, price: 15, protein: 1.8, iron: 0.7, fibre: 2.6 },
+  'beans-palya':   { name: 'Beans palya', cat: 'side', veg: true, price: 15, protein: 2.2, iron: 1.1, fibre: 3.0 },
+  'beetroot-palya':{ name: 'Beetroot palya', cat: 'side', veg: true, price: 15, protein: 2.0, iron: 1.3, fibre: 2.8 },
+  'carrot-palya':  { name: 'Carrot palya', cat: 'side', veg: true, price: 15, protein: 1.6, iron: 0.9, fibre: 3.2 },
+  'beans-usli':    { name: 'Beans usli', cat: 'side', veg: true, price: 15, protein: 2.4, iron: 1.2, fibre: 3.4 },
+  'sprouts-sundal':{ name: 'Sprouts sundal', cat: 'side', veg: true, price: 20, protein: 7.8, iron: 2.6, fibre: 4.5 },
+  'boiled-eggs':   { name: 'Boiled eggs, 2', cat: 'side', veg: false, price: 25, protein: 12.0, iron: 1.8, fibre: 0.0 },
+  'poha':          { name: 'Poha', cat: 'breakfast', veg: true, price: 25, protein: 4.6, iron: 1.6, fibre: 1.5 },
+  'upma':          { name: 'Upma', cat: 'breakfast', veg: true, price: 25, protein: 5.0, iron: 1.4, fibre: 2.4 },
+  'idli-sambar':   { name: 'Idli with sambar', cat: 'breakfast', veg: true, price: 30, protein: 7.0, iron: 1.8, fibre: 2.2 },
+  'masala-dosa':   { name: 'Masala dosa', cat: 'breakfast', veg: true, price: 35, protein: 6.0, iron: 1.5, fibre: 1.8 },
+  'ragi-dosa':     { name: 'Ragi dosa with chutney', cat: 'breakfast', veg: true, price: 30, protein: 6.8, iron: 2.2, fibre: 3.0 },
+  'bread-omelette':{ name: 'Bread and omelette', cat: 'breakfast', veg: false, price: 35, protein: 12.0, iron: 1.6, fibre: 1.0 },
+  'curd':          { name: 'Curd, 150 g', cat: 'extra', veg: true, price: 15, protein: 5.4, iron: 0.2, fibre: 0.0, noSwap: true },
+  'buttermilk':    { name: 'Buttermilk, 200 ml', cat: 'extra', veg: true, price: 10, protein: 3.2, iron: 0.1, fibre: 0.0, noSwap: true },
+  'fruit-bowl':    { name: 'Fruit bowl', cat: 'extra', veg: true, price: 30, protein: 1.2, iron: 0.6, fibre: 3.5, noSwap: true }
 };
 
-const STORE_KEY = 'poshanplate-student.v1';
+const MEALS = [['b', 'Breakfast'], ['l', 'Lunch'], ['d', 'Dinner']];
 
-const state = loadState();
+const WEEK = [
+  { day: 'Mon', b: ['poha', 'buttermilk'], l: ['rice-sambar', 'cabbage-palya', 'curd'], d: ['chapati-aloo', 'rasam-rice', 'buttermilk'] },
+  { day: 'Tue', b: ['upma', 'buttermilk'], l: ['rajma-chawal', 'carrot-palya', 'curd'], d: ['chapati-kootu', 'curd-rice', 'buttermilk'] },
+  { day: 'Wed', b: ['idli-sambar', 'buttermilk'], l: ['rasam-rice', 'beetroot-palya', 'curd'], d: ['chapati-mixed', 'lemon-rice', 'buttermilk'] },
+  { day: 'Thu', b: ['masala-dosa', 'buttermilk'], l: ['rice-sambar', 'beans-usli', 'curd'], d: ['chapati-chole', 'veg-pulao', 'buttermilk'] },
+  { day: 'Fri', b: ['upma', 'curd'], l: ['veg-biryani', 'cabbage-palya', 'buttermilk'], d: ['chapati-aloo', 'egg-curry', 'curd'] },
+  { day: 'Sat', b: ['ragi-dosa', 'buttermilk'], l: ['bisi-bele', 'carrot-palya', 'curd'], d: ['chapati-kootu', 'chicken-curry', 'buttermilk'] },
+  { day: 'Sun', b: ['idli-sambar', 'fruit-bowl'], l: ['veg-pulao', 'sprouts-sundal', 'curd'], d: ['chapati-paneer', 'rasam-rice', 'buttermilk'] }
+];
+
+const STORE_KEY = 'poshanplate-mess.v1';
 
 function loadState() {
-  const base = { lens: 'protein', vegOnly: false, budget: 70, ratings: {} };
+  const base = { diet: 'all', cap: 10, swaps: {} };
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
     return {
-      lens: LENSES.some((l) => l.id === saved.lens) ? saved.lens : base.lens,
-      vegOnly: Boolean(saved.vegOnly),
-      budget: Number.isFinite(saved.budget) ? saved.budget : base.budget,
-      ratings: saved.ratings && typeof saved.ratings === 'object' ? saved.ratings : {}
+      diet: saved.diet === 'veg' ? 'veg' : 'all',
+      cap: Number.isFinite(saved.cap) ? saved.cap : base.cap,
+      swaps: saved.swaps && typeof saved.swaps === 'object' ? saved.swaps : {}
     };
   } catch (err) {
     return base;
   }
 }
 
-function saveState() {
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
-  } catch (err) {
-    /* private mode: the app still works, ratings just do not persist */
-  }
+const state = loadState();
+state.showAll = false;
+
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (err) { /* private mode */ }
 }
 
-function dayKey(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function fmt(n, digits) {
+  const d = digits === undefined ? 0 : digits;
+  const r = Number(n.toFixed(d));
+  return d > 0 ? r.toFixed(d) : String(Math.round(r));
 }
 
-function lens() {
-  return LENSES.find((l) => l.id === state.lens) || LENSES[0];
+function scoreOf(id) {
+  const d = DISHES[id];
+  if (!d) return 0;
+  const part =
+    WEIGHTS.protein * Math.min(1, d.protein / TARGETS.protein) +
+    WEIGHTS.iron * Math.min(1, d.iron / TARGETS.iron) +
+    WEIGHTS.fibre * Math.min(1, d.fibre / TARGETS.fibre);
+  return Math.round(part * 100);
 }
 
-function valueOf(dish, l = lens()) {
-  return dish[l.field];
+function scored(id) { return DISHES[id].cat !== 'extra'; }
+
+function tier(score) {
+  if (score >= 50) return 'strong';
+  if (score >= WEAK_BELOW) return 'ok';
+  return 'weak';
 }
 
-function perRupee(dish, l = lens()) {
-  return dish.price > 0 ? valueOf(dish, l) / dish.price : 0;
+function visible(id) {
+  return state.diet === 'all' || DISHES[id].veg;
 }
 
-function perTen(dish, l = lens()) {
-  return perRupee(dish, l) * 10;
+function slotKey(d, meal, i) { return d + '-' + meal + '-' + i; }
+
+function slots() {
+  const out = [];
+  WEEK.forEach(function (day, di) {
+    MEALS.forEach(function (m) {
+      (day[m[0]] || []).forEach(function (id, i) {
+        if (visible(id)) out.push({ key: slotKey(di, m[0], i), dayIndex: di, meal: m[0], index: i, id: id });
+      });
+    });
+  });
+  return out;
 }
 
-function fmt(n, digits = 1) {
-  const rounded = Number(n.toFixed(digits));
-  return rounded % 1 === 0 ? String(rounded) : rounded.toFixed(digits);
+function suggestions() {
+  const out = [];
+  WEEK.forEach(function (day, di) {
+    MEALS.forEach(function (meal) {
+      const m = meal[0];
+      const ids = day[m] || [];
+      ids.forEach(function (id, i) {
+        const dish = DISHES[id];
+        if (!visible(id) || dish.noSwap) return;
+        const base = scoreOf(id);
+        if (base >= WEAK_BELOW) return;
+        let best = null;
+        Object.keys(DISHES).forEach(function (candId) {
+          if (candId === id) return;
+          const cand = DISHES[candId];
+          if (cand.cat !== dish.cat || cand.noSwap) return;
+          if (!visible(candId)) return;
+          if (dish.veg && !cand.veg) return;
+          if (ids.indexOf(candId) !== -1) return;
+          if (cand.price - dish.price > state.cap) return;
+          const gain = scoreOf(candId) - base;
+          if (gain < MIN_GAIN) return;
+          if (!best || scoreOf(candId) > scoreOf(best)) best = candId;
+        });
+        if (best) {
+          out.push({
+            key: slotKey(di, m, i), day: day.day, dayIndex: di, meal: meal[1],
+            from: id, to: best, gain: scoreOf(best) - base,
+            extra: DISHES[best].price - dish.price,
+            accepted: state.swaps[slotKey(di, m, i)] === best
+          });
+        }
+      });
+    });
+  });
+  return out.sort(function (a, b) { return b.gain - a.gain || a.dayIndex - b.dayIndex; });
 }
 
-function todayMenu() {
-  const list = MENU[new Date().getDay()] || [];
-  return state.vegOnly ? list.filter((d) => d.veg) : list.slice();
+function effectiveId(slot) {
+  const sw = state.swaps[slot.key];
+  if (sw && DISHES[sw] && visible(sw)) return sw;
+  return slot.id;
 }
 
-function rankedMenu() {
-  return todayMenu().sort((a, b) => perRupee(b) - perRupee(a) || a.price - b.price);
+function weekStats() {
+  const list = slots();
+  if (!list.length) return { before: 0, after: 0, costBefore: 0, costAfter: 0 };
+  let bScore = 0, aScore = 0, bCost = 0, aCost = 0, meals = 0;
+  WEEK.forEach(function (day, di) {
+    MEALS.forEach(function (meal) {
+      const m = meal[0];
+      const ids = (day[m] || []).filter(visible);
+      if (!ids.length) return;
+      meals += 1;
+      ids.forEach(function (id, i) {
+        bCost += DISHES[id].price;
+        aCost += DISHES[effectiveId({ key: slotKey(di, m, i), id: id })].price;
+      });
+    });
+  });
+  let n = 0;
+  list.forEach(function (slot) {
+    if (!scored(slot.id)) return;
+    bScore += scoreOf(slot.id);
+    aScore += scoreOf(effectiveId(slot));
+    n += 1;
+  });
+  const div = n || 1;
+  return {
+    before: bScore / div,
+    after: aScore / div,
+    costBefore: bCost / meals,
+    costAfter: aCost / meals
+  };
 }
 
-/* Greedy plate: best value first, stop at the budget or three dishes.
-   Deliberately simple and readable, and the app says so. */
-function plateUnderBudget(ranked, budget) {
-  const picks = [];
-  let total = 0;
-  for (const dish of ranked) {
-    if (picks.length >= 3) break;
-    if (total + dish.price <= budget) {
-      picks.push(dish);
-      total += dish.price;
-    }
-  }
-  return { picks, total };
+function dayStats(di) {
+  const day = WEEK[di];
+  const b = [], a = [];
+  let bc = 0, ac = 0;
+  MEALS.forEach(function (meal) {
+    const m = meal[0];
+    const ids = (day[m] || []).filter(visible);
+    if (!ids.length) return;
+    ids.forEach(function (id, i) {
+      const key = slotKey(di, m, i);
+      bc += DISHES[id].price;
+      ac += DISHES[effectiveId({ key: key, id: id })].price;
+      if (scored(id)) {
+        b.push(scoreOf(id));
+        a.push(scoreOf(effectiveId({ key: key, id: id })));
+      }
+    });
+  });
+  const avg = function (xs) { return xs.length ? xs.reduce(function (s, x) { return s + x; }, 0) / xs.length : 0; };
+  return { before: avg(b), after: avg(a), costBefore: bc, costAfter: ac };
 }
 
 function render() {
-  const l = lens();
-  const ranked = rankedMenu();
   const now = new Date();
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  const dm = function (d) { return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); };
+  document.getElementById('week-label').textContent = dm(monday) + ' to ' + dm(sunday);
 
-  document.getElementById('today').textContent = now.toLocaleDateString('en-IN', {
-    weekday: 'short', day: 'numeric', month: 'short'
+  const stats = weekStats();
+  document.getElementById('score-before').textContent = fmt(stats.before);
+  document.getElementById('score-after').textContent = fmt(stats.after);
+  document.getElementById('cost-before').textContent = fmt(stats.costBefore);
+  document.getElementById('cost-after').textContent = fmt(stats.costAfter);
+
+  document.getElementById('cap').value = String(state.cap);
+  document.getElementById('cap-val').textContent = String(state.cap);
+
+  document.querySelectorAll('#diet-tabs button').forEach(function (b) {
+    b.setAttribute('aria-pressed', String(b.dataset.diet === state.diet));
   });
 
-  renderHero(ranked, l);
-  renderTabs(l);
-  renderPlate(ranked, l);
-  renderMenu(ranked, l);
-
-  const vegToggle = document.getElementById('veg-toggle');
-  vegToggle.setAttribute('aria-pressed', String(state.vegOnly));
-  document.getElementById('budget').value = String(state.budget);
-  document.getElementById('budget-val').textContent = String(state.budget);
+  renderSwaps();
+  renderMenu();
 }
 
-function renderHero(ranked, l) {
-  const best = ranked[0];
-  const eyebrow = document.getElementById('pick-eyebrow');
-  const name = document.getElementById('pick-name');
-  const line = document.getElementById('pick-line');
-  const stats = document.getElementById('pick-stats');
+function renderSwaps() {
+  const list = suggestions();
+  const wrap = document.getElementById('swaps');
+  const count = document.getElementById('swaps-count');
+  const open = list.filter(function (s) { return !s.accepted; }).length;
+  count.textContent = list.length ? list.length + ' suggested, ' + open + ' not applied' : '';
+  document.getElementById('apply-all').disabled = open === 0;
+  document.getElementById('undo-all').disabled = !list.some(function (s) { return s.accepted; });
 
-  if (!best) {
-    eyebrow.textContent = 'Today';
-    name.textContent = 'No dishes match this filter';
-    line.textContent = 'Turn off Veg only to see the full menu.';
-    stats.innerHTML = '';
+  if (!list.length) {
+    wrap.innerHTML = '<li class="empty">No weak dish has a like-for-like swap inside your limit. Raise the allowance above, or edit the prices.</li>';
     return;
   }
 
-  eyebrow.textContent = `Best ${l.label.toLowerCase()} for your rupee`;
-  name.textContent = best.name;
-  line.textContent = `${fmt(valueOf(best, l))} ${l.unit} of ${l.label.toLowerCase()} for ₹${best.price}. That is ${fmt(perTen(best, l), 2)} ${l.unit} per ₹10, the best on today's menu.`;
-
-  const rows = [
-    ['Protein', `${fmt(best.protein)} g`],
-    ['Iron', `${fmt(best.iron)} mg`],
-    ['Fibre', `${fmt(best.fibre)} g`],
-    ['Price', `₹${best.price}`]
-  ];
-  stats.innerHTML = rows
-    .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`)
-    .join('');
+  const shown = state.showAll ? list : list.slice(0, 8);
+  wrap.innerHTML = shown.map(function (s) {
+    const from = DISHES[s.from], to = DISHES[s.to];
+    const cost = s.extra === 0 ? 'same price' : s.extra > 0 ? '+' + s.extra + ' rupees a plate' : (-s.extra) + ' rupees cheaper';
+    return '<li class="swap' + (s.accepted ? ' done' : '') + '">' +
+      '<p class="swap-where">' + s.day + ' ' + s.meal.toLowerCase() + (s.accepted ? ' · applied' : '') + '</p>' +
+      '<p class="swap-move"><span class="from">' + from.name + '</span><span aria-hidden="true">→</span><span class="to">' + to.name + '</span></p>' +
+      '<p class="swap-meta"><span>Score <b>' + scoreOf(s.from) + '</b> → <b>' + scoreOf(s.to) + '</b></span>' +
+      '<span>₹' + from.price + ' → ₹' + to.price + ' (' + cost + ')</span>' +
+      '<span>' + (to.veg ? 'Veg' : 'Non-veg') + '</span></p>' +
+      '<div class="swap-foot">' +
+      '<div class="swap-actions"><button type="button" class="btn small ' + (s.accepted ? '' : 'primary') + '" data-swap="' + s.key + '" data-to="' + s.to + '" data-accepted="' + s.accepted + '">' + (s.accepted ? 'Undo this swap' : 'Swap it') + '</button></div></div>' +
+      '</li>';
+  }).join('') + (list.length > 8 ? '<li><button type="button" class="btn show-more" id="show-more">' + (state.showAll ? 'Show fewer' : 'Show all ' + list.length + ' suggestions') + '</button></li>' : '');
 }
 
-function renderTabs(l) {
-  const wrap = document.getElementById('lens-tabs');
-  wrap.innerHTML = LENSES.map(
-    (item) =>
-      `<button type="button" data-lens="${item.id}" aria-pressed="${item.id === l.id}">${item.label}</button>`
-  ).join('');
-}
-
-function renderPlate(ranked, l) {
-  const { picks, total } = plateUnderBudget(ranked, state.budget);
-  const list = document.getElementById('plate-list');
-  const totalEl = document.getElementById('plate-total');
-
-  if (!picks.length) {
-    list.innerHTML = '<li><span class="p-name">Nothing fits that budget.</span><span class="p-val">Raise it a little</span></li>';
-    totalEl.textContent = '';
-    return;
-  }
-
-  const nutrient = picks.reduce((sum, d) => sum + valueOf(d, l), 0);
-  list.innerHTML = picks
-    .map(
-      (d) =>
-        `<li><span class="p-name">${d.name}</span><span class="p-val">₹${d.price} · ${fmt(valueOf(d, l))} ${l.unit}</span></li>`
-    )
-    .join('');
-  totalEl.textContent = `₹${total} · ${fmt(nutrient)} ${l.unit} ${l.label.toLowerCase()}`;
-}
-
-function renderMenu(ranked, l) {
+function renderMenu() {
   const wrap = document.getElementById('menu');
   const count = document.getElementById('menu-count');
-  const dateKey = dayKey(new Date());
-  const topScore = ranked.length ? perRupee(ranked[0], l) : 0;
-
-  count.textContent = ranked.length ? `${ranked.length} dishes` : '';
-
-  wrap.innerHTML = ranked
-    .map((dish, index) => {
-      const rating = state.ratings[`${dateKey}:${dish.id}`];
-      const width = topScore > 0 ? Math.max(6, Math.round((perRupee(dish, l) / topScore) * 100)) : 0;
-      const bestTag = index === 0 ? '<span class="tag best">Best value</span>' : '';
-      return `
-        <li class="dish${index === 0 ? ' best' : ''}">
-          <div class="dish-row">
-            <h3 class="dish-name">${dish.name}</h3>
-            <span class="dish-price">₹${dish.price}</span>
-          </div>
-          <div class="tags">
-            <span class="tag ${dish.veg ? 'veg' : 'nonveg'}">${dish.veg ? 'Veg' : 'Non-veg'}</span>
-            ${bestTag}
-          </div>
-          <div class="bar${index === 0 ? '' : ' dim'}" aria-hidden="true"><span style="width:${width}%"></span></div>
-          <div class="nums">
-            <span><b>${fmt(dish.protein)}</b> g protein</span>
-            <span><b>${fmt(dish.iron)}</b> mg iron</span>
-            <span><b>${fmt(dish.fibre)}</b> g fibre</span>
-          </div>
-          <div class="rate-line">
-            <span class="rate-q">${rating ? 'You rated this today' : 'Was it good today?'}</span>
-            <span class="rate">
-              <button type="button" class="up" data-rate="up" data-dish="${dish.id}" aria-pressed="${rating === 'up'}" aria-label="Rate ${dish.name} good">Good</button>
-              <button type="button" class="down" data-rate="down" data-dish="${dish.id}" aria-pressed="${rating === 'down'}" aria-label="Rate ${dish.name} not good">Meh</button>
-            </span>
-          </div>
-        </li>`;
-    })
-    .join('');
+  let dishes = 0;
+  wrap.innerHTML = WEEK.map(function (day, di) {
+    const ds = dayStats(di);
+    const meals = MEALS.map(function (meal) {
+      const m = meal[0];
+      const ids = (day[m] || []).filter(visible);
+      if (!ids.length) return '';
+      let cost = 0;
+      const rows = ids.map(function (id, i) {
+        const key = slotKey(di, m, i);
+        const effId = effectiveId({ key: key, id: id });
+        const dish = DISHES[effId];
+        const swapped = effId !== id;
+        const sc = scoreOf(effId);
+        const extra = dish.cat === 'extra';
+        const t = extra ? 'neutral' : tier(sc);
+        cost += dish.price;
+        dishes += 1;
+        const per10 = dish.price > 0 ? (dish.protein / dish.price) * 10 : 0;
+        return '<div class="dish">' +
+          '<div class="dish-name">' + dish.name +
+            '<span class="tag ' + (dish.veg ? 'veg' : 'nonveg') + '">' + (dish.veg ? 'Veg' : 'Non-veg') + '</span>' +
+            (!extra && t === 'weak' ? '<span class="tag weak-flag">Weak</span>' : '') +
+            (swapped ? '<span class="tag swapped">Swapped</span>' : '') +
+            (swapped ? '<span class="was"><s>was ' + DISHES[id].name + '</s></span>' : '') +
+          '</div>' +
+          '<div class="dish-right"><span class="dish-price">₹' + dish.price + '</span><span class="chip ' + t + '">' + sc + '</span></div>' +
+          '<div class="dish-detail">' + fmt(dish.protein, 1) + ' g protein · ' + fmt(dish.iron, 1) + ' mg iron · ' + fmt(dish.fibre, 1) + ' g fibre · ₹10 buys ' + fmt(per10, 1) + ' g protein</div>' +
+        '</div>';
+      }).join('');
+      return '<div class="meal"><div class="meal-head"><span class="meal-name">' + meal[1] + '</span><span class="meal-total">₹' + cost + '</span></div>' + rows + '</div>';
+    }).join('');
+    return '<section class="day">' +
+      '<div class="day-head"><span class="day-name">' + day.day + '</span>' +
+      '<span class="day-stats">score <b>' + fmt(ds.before) + '</b> → <b>' + fmt(ds.after) + '</b> · ₹' + ds.costBefore + ' → ₹' + ds.costAfter + ' a plate</span></div>' +
+      meals +
+      '</section>';
+  }).join('');
+  count.textContent = dishes + ' dishes';
 }
 
 let toastTimer = null;
@@ -282,46 +336,65 @@ function toast(message) {
   el.textContent = message;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2000);
 }
 
-document.addEventListener('click', (event) => {
-  const lensBtn = event.target.closest('[data-lens]');
-  if (lensBtn) {
-    state.lens = lensBtn.dataset.lens;
-    saveState();
+document.addEventListener('click', function (event) {
+  const dietBtn = event.target.closest('[data-diet]');
+  if (dietBtn) {
+    state.diet = dietBtn.dataset.diet;
+    save();
     render();
     return;
   }
-
-  const rateBtn = event.target.closest('[data-rate]');
-  if (rateBtn) {
-    const dish = (MENU[new Date().getDay()] || []).find((d) => d.id === rateBtn.dataset.dish);
-    if (!dish) return;
-    const key = `${dayKey(new Date())}:${dish.id}`;
-    const next = rateBtn.dataset.rate;
-    if (state.ratings[key] === next) {
-      delete state.ratings[key];
-      toast('Rating removed');
+  const swapBtn = event.target.closest('[data-swap]');
+  if (swapBtn) {
+    const key = swapBtn.dataset.swap;
+    const to = swapBtn.dataset.to;
+    if (swapBtn.dataset.accepted === 'true') {
+      delete state.swaps[key];
+      toast('Swap undone');
     } else {
-      state.ratings[key] = next;
-      toast(next === 'up' ? `Thanks. Saved ${dish.name} as good.` : `Thanks. Saved ${dish.name} as meh.`);
+      state.swaps[key] = to;
+      toast('Swapped in ' + DISHES[to].name);
     }
-    saveState();
+    save();
     render();
   }
 });
 
-document.getElementById('veg-toggle').addEventListener('click', () => {
-  state.vegOnly = !state.vegOnly;
-  saveState();
+document.getElementById('apply-all').addEventListener('click', function () {
+  const list = suggestions();
+  let n = 0;
+  list.forEach(function (s) {
+    if (!s.accepted) { state.swaps[s.key] = s.to; n += 1; }
+  });
+  save();
   render();
+  if (n) toast(n + ' swap' + (n === 1 ? '' : 's') + ' applied');
 });
 
-document.getElementById('budget').addEventListener('input', (event) => {
-  state.budget = Number(event.target.value);
-  document.getElementById('budget-val').textContent = String(state.budget);
-  saveState();
+document.getElementById('undo-all').addEventListener('click', function () {
+  state.swaps = {};
+  save();
+  render();
+  toast('All swaps undone');
+});
+
+document.addEventListener('click', function (event) {
+  if (event.target.id === 'show-more') {
+    state.showAll = !state.showAll;
+    render();
+  }
+});
+
+document.getElementById('cap').addEventListener('input', function (event) {
+  document.getElementById('cap-val').textContent = event.target.value;
+});
+
+document.getElementById('cap').addEventListener('change', function (event) {
+  state.cap = Number(event.target.value);
+  save();
   render();
 });
 
