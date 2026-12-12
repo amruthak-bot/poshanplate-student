@@ -371,7 +371,11 @@ document.getElementById('apply-all').addEventListener('click', function () {
   });
   save();
   render();
-  if (n) toast(n + ' swap' + (n === 1 ? '' : 's') + ' applied');
+  if (n) {
+    toast(n + ' swap' + (n === 1 ? '' : 's') + ' applied, here is the week now');
+    const week = document.getElementById('menu-heading');
+    if (week) week.scrollIntoView({ block: 'start' });
+  }
 });
 
 document.getElementById('undo-all').addEventListener('click', function () {
