@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoshanPlate: what to eat in the mess today</title>
+<meta name="description" content="PoshanPlate student view: today's hostel mess menu, the dish that gives you the most protein, iron or fibre for the money, and a one-tap rating.">
+<meta name="theme-color" content="#faf6ef">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231e6b4f'/><circle cx='50' cy='50' r='26' fill='none' stroke='%23faf6ef' stroke-width='8'/><circle cx='50' cy='50' r='7' fill='%23e8a33d'/></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site-top">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span>PoshanPlate<span class="brand-sub">student view</span></div>
+  <div class="date" id="today"></div>
+</header>
+
+<main>
+  <section class="card hero" aria-labelledby="pick-name">
+    <p class="eyebrow" id="pick-eyebrow">Best protein for your rupee</p>
+    <h1 class="pick-name" id="pick-name">Loading the menu</h1>
+    <p class="pick-line" id="pick-line"></p>
+    <dl class="pick-stats" id="pick-stats"></dl>
+  </section>
+
+  <div class="controls">
+    <div class="segmented" role="group" aria-label="Rank the menu by" id="lens-tabs"></div>
+    <button type="button" class="chip" id="veg-toggle" aria-pressed="false">Veg only</button>
+  </div>
+
+  <section class="card plate" aria-labelledby="plate-heading">
+    <div class="plate-head">
+      <h2 id="plate-heading">A plate under <span class="nowrap">₹<span id="budget-val">70</span></span></h2>
+      <span class="plate-total" id="plate-total"></span>
+    </div>
+    <input type="range" id="budget" min="40" max="140" step="10" value="70" aria-label="Your budget in rupees">
+    <ul class="plate-list" id="plate-list"></ul>
+  </section>
+
+  <h2 class="section-title">Today's menu <span class="count" id="menu-count"></span></h2>
+  <ul class="menu" id="menu"></ul>
+
+  <details class="note">
+    <summary>How these numbers are made</summary>
+    <p>Each dish carries protein, iron and fibre for one typical mess serving. The values are estimates built from IFCT 2017 (ICMR-NIN Indian Food Composition Tables) figures for the raw ingredients, scaled to normal hostel portion sizes and rounded. They are not lab measurements of your mess's food, and your cook's portions will differ. Treat them as a rough guide to which dish is the better buy, not as a health record.</p>
+    <p>Prices are typical Bengaluru hostel mess prices, editable in <code>app.js</code>. Ratings stay on this phone only: there is no server in this build.</p>
+  </details>
+</main>
+
+<footer>
+  <p>Built for Rack It Up 2026, Student Life &amp; Learning theme. Code written during the event.</p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
