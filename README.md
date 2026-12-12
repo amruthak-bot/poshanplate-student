@@ -1,20 +1,30 @@
-# PoshanPlate (student view)
+# PoshanPlate (mess view)
 
-One screen for a hostel mess. Open it on your phone at dinner time and it tells you:
-
-- today's menu, with the dish that gives you the most **protein, iron or fibre for the money**,
-- a suggested plate that fits a budget you set with a slider,
-- a one-tap rating per dish (Good / Meh), kept on your phone.
+PoshanPlate for the person who plans a hostel mess menu. Open it and the week's menu is scored out of 100, the weak dishes are flagged, and every weak dish comes with a like-for-like swap that scores higher for the same money or a little more. Apply the swaps and the same screen shows the week before and after: score, and cost per plate.
 
 Live: https://amruthak-bot.github.io/poshanplate-student/
 
-This is the student-facing side of PoshanPlate. The mess-manager side (menu planning, swap suggestions, feedback review) is the existing PoshanPlate app; this repo is a separate build for the student's own phone.
+This is the mess-manager side of PoshanPlate. It is a separate build in its own repo, written from scratch during Rack It Up 2026 (11-13 Dec 2026), theme **Student Life & Learning**. No code was copied from the earlier PoshanPlate apps. No frameworks, no build step, no backend, no paid services.
 
-Built for **Rack It Up 2026** (11-13 Dec 2026), theme **Student Life & Learning**. Every line of code in this repo was written during the event: no code was copied from PoshanPlate or any other project. No frameworks, no build step, no backend, no paid services.
+## What it does
+
+- **Poshan Score.** Each dish scores 0 to 100 on how much of a per-meal target it covers: protein 18 g, iron 6.3 mg, fibre 12 g, weighted 40 / 30 / 30. The targets are one third of adult daily needs in ICMR-NIN 2020, with iron set for women aged 19 to 29.
+- **Weak signal.** Anything under 35 is flagged on the menu, so a manager can see the soft spots without reading numbers.
+- **Swaps.** For each weak dish, the app looks for a dish in the same category (rice for rice, side for side) that scores at least 8 points higher, costs no more than the allowance you set (default ₹10 a plate), and is not already in that meal. A veg dish only gets veg swaps. Curd rice, curd, buttermilk and fruit are never swapped.
+- **Before and after.** The week's average score and average cost per plate, plus per-day numbers, update as you apply swaps. Each swap is applied or undone on its own.
+- **Veg-only mode** hides non-veg dishes and their swaps; the numbers recompute on what is left.
+
+## How the numbers are made
+
+Nutrition values are **estimates**: IFCT 2017 (ICMR-NIN Indian Food Composition Tables) figures for the raw ingredients, scaled to normal hostel portion sizes and rounded to one decimal. They are not lab measurements of any kitchen's food.
+
+Prices are **typical Bengaluru mess prices**, not any one mess's rates. They live in `DISHES` in `app.js`; edit them and every score, swap and total follows.
+
+Nothing here has been measured in a real mess. There is no pilot data behind it yet.
 
 ## Run it
 
-It is a static site. Open `index.html` in a browser, or:
+Static site. Open `index.html`, or:
 
 ```bash
 python3 -m http.server 8000
@@ -23,24 +33,18 @@ python3 -m http.server 8000
 ## Files
 
 - `index.html`: the screen.
-- `styles.css`: mobile-first styles, one column, from 390 px up.
-- `app.js`: the 7-day menu data, the ranking maths, the budget plate, the ratings.
-
-## How the numbers are made
-
-Each dish carries protein (g), iron (mg) and fibre (g) for one typical mess serving. Those are **estimates**: IFCT 2017 (ICMR-NIN Indian Food Composition Tables) figures for the raw ingredients, scaled to normal hostel portion sizes and rounded to one decimal. They are not lab measurements of anyone's actual food, and a cook's ladle will not match them. The app says this on screen too, under "How these numbers are made".
-
-Prices are typical Bengaluru hostel mess prices. They live in `MENU` in `app.js`; change them and the rankings and the budget plate follow.
-
-The ranking is value per rupee (`nutrient / price`), shown as nutrient per Rs 10 so it stays readable. The plate suggestion is a greedy pick: best value first, up to three dishes, stop at the budget. It is a suggestion, not an optimum.
-
-Ratings are stored in `localStorage`, per dish per day. There is no server, so no other student sees your rating. A shared tally would need a backend (a free Supabase table would do it) and is not in this build.
+- `styles.css`: mobile-first styles; the same layout works on a laptop.
+- `app.js`: dish data, the week's menu, scoring, swap search, before and after, localStorage.
 
 ## Data model
 
 ```js
-{ id: 'tue-rajma', name: 'Rajma chawal', veg: true, price: 45,
-  protein: 13.0, iron: 3.4, fibre: 7.5, kcal: 470 }
+DISHES['rajma-chawal'] = { name: 'Rajma chawal', cat: 'rice', veg: true, price: 45,
+                           protein: 13.0, iron: 3.4, fibre: 7.5 };
+
+WEEK[0] = { day: 'Mon', b: ['poha', 'buttermilk'],
+            l: ['rice-sambar', 'cabbage-palya', 'curd'],
+            d: ['chapati-aloo', 'rasam-rice', 'buttermilk'] };
 ```
 
-Adding a dish is one object in the right weekday array. Nothing else needs to change.
+Swap state is kept in `localStorage`, so a manager's decisions survive a refresh on that device. Shared across devices would need a small table (a free Supabase tier would do it) and is the next step.
