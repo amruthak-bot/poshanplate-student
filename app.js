@@ -25,6 +25,8 @@ const DISHES = {
   'rajma-chawal':  { name: 'Rajma chawal', cat: 'rice', veg: true, price: 45, protein: 13.0, iron: 3.4, fibre: 7.5 },
   'chana-rice':    { name: 'Chana masala with rice', cat: 'rice', veg: true, price: 45, protein: 12.6, iron: 3.8, fibre: 7.0 },
   'veg-biryani':   { name: 'Veg biryani', cat: 'rice', veg: true, price: 50, protein: 8.5, iron: 2.2, fibre: 2.8 },
+  'dal-khichdi':   { name: 'Dal khichdi', cat: 'rice', veg: true, price: 30, protein: 9.4, iron: 2.7, fibre: 5.2 },
+  'tomato-rice':   { name: 'Tomato rice with peanuts', cat: 'rice', veg: true, price: 30, protein: 7.8, iron: 2.2, fibre: 3.8 },
   'chicken-biryani': { name: 'Chicken biryani', cat: 'rice', veg: false, price: 85, protein: 24.0, iron: 1.8, fibre: 1.6 },
   'fish-rice':     { name: 'Fish curry with rice', cat: 'rice', veg: false, price: 80, protein: 20.0, iron: 1.4, fibre: 1.2 },
   'chapati-aloo':  { name: 'Chapati with aloo curry', cat: 'roti', veg: true, price: 30, protein: 7.2, iron: 2.1, fibre: 3.6 },
@@ -44,12 +46,17 @@ const DISHES = {
   'beans-usli':    { name: 'Beans usli', cat: 'side', veg: true, price: 15, protein: 2.4, iron: 1.2, fibre: 3.4 },
   'sprouts-sundal':{ name: 'Sprouts sundal', cat: 'side', veg: true, price: 20, protein: 7.8, iron: 2.6, fibre: 4.5 },
   'boiled-eggs':   { name: 'Boiled eggs, 2', cat: 'side', veg: false, price: 25, protein: 12.0, iron: 1.8, fibre: 0.0 },
+  'green-gram-usli': { name: 'Green gram usli', cat: 'side', veg: true, price: 20, protein: 7.2, iron: 2.3, fibre: 4.2 },
+  'peanut-sundal': { name: 'Peanut sundal', cat: 'side', veg: true, price: 20, protein: 6.8, iron: 1.7, fibre: 3.8 },
   'poha':          { name: 'Poha', cat: 'breakfast', veg: true, price: 25, protein: 4.6, iron: 1.6, fibre: 1.5 },
   'upma':          { name: 'Upma', cat: 'breakfast', veg: true, price: 25, protein: 5.0, iron: 1.4, fibre: 2.4 },
   'idli-sambar':   { name: 'Idli with sambar', cat: 'breakfast', veg: true, price: 30, protein: 7.0, iron: 1.8, fibre: 2.2 },
   'masala-dosa':   { name: 'Masala dosa', cat: 'breakfast', veg: true, price: 35, protein: 6.0, iron: 1.5, fibre: 1.8 },
   'ragi-dosa':     { name: 'Ragi dosa with chutney', cat: 'breakfast', veg: true, price: 30, protein: 6.8, iron: 2.2, fibre: 3.0 },
   'bread-omelette':{ name: 'Bread and omelette', cat: 'breakfast', veg: false, price: 35, protein: 12.0, iron: 1.6, fibre: 1.0 },
+  'pesarattu':     { name: 'Pesarattu with chutney', cat: 'breakfast', veg: true, price: 35, protein: 9.5, iron: 2.9, fibre: 4.4 },
+  'oats-upma':     { name: 'Oats upma with vegetables', cat: 'breakfast', veg: true, price: 30, protein: 7.5, iron: 2.4, fibre: 4.2 },
+  'moong-chilla':  { name: 'Moong dal chilla with chutney', cat: 'breakfast', veg: true, price: 35, protein: 9.0, iron: 2.7, fibre: 4.0 },
   'curd':          { name: 'Curd, 150 g', cat: 'extra', veg: true, price: 15, protein: 5.4, iron: 0.2, fibre: 0.0, noSwap: true },
   'buttermilk':    { name: 'Buttermilk, 200 ml', cat: 'extra', veg: true, price: 10, protein: 3.2, iron: 0.1, fibre: 0.0, noSwap: true },
   'fruit-bowl':    { name: 'Fruit bowl', cat: 'extra', veg: true, price: 30, protein: 1.2, iron: 0.6, fibre: 3.5, noSwap: true }
@@ -133,7 +140,9 @@ function slots() {
 }
 
 function suggestions() {
-  const out = [];
+  const usage = {};
+  const perDay = {};
+  const pool = [];
   WEEK.forEach(function (day, di) {
     MEALS.forEach(function (meal) {
       const m = meal[0];
@@ -143,7 +152,7 @@ function suggestions() {
         if (!visible(id) || dish.noSwap) return;
         const base = scoreOf(id);
         if (base >= WEAK_BELOW) return;
-        let best = null;
+        const cands = [];
         Object.keys(DISHES).forEach(function (candId) {
           if (candId === id) return;
           const cand = DISHES[candId];
@@ -152,22 +161,58 @@ function suggestions() {
           if (dish.veg && !cand.veg) return;
           if (ids.indexOf(candId) !== -1) return;
           if (cand.price - dish.price > state.cap) return;
-          const gain = scoreOf(candId) - base;
-          if (gain < MIN_GAIN) return;
-          if (!best || scoreOf(candId) > scoreOf(best)) best = candId;
+          if (scoreOf(candId) - base < MIN_GAIN) return;
+          cands.push(candId);
         });
-        if (best) {
-          out.push({
-            key: slotKey(di, m, i), day: day.day, dayIndex: di, meal: meal[1],
-            from: id, to: best, gain: scoreOf(best) - base,
-            extra: DISHES[best].price - dish.price,
-            accepted: state.swaps[slotKey(di, m, i)] === best
-          });
+        if (cands.length) {
+          pool.push({ key: slotKey(di, m, i), day: day.day, dayIndex: di, meal: meal[1], from: id, base: base, cands: cands });
         }
       });
     });
   });
-  return out.sort(function (a, b) { return b.gain - a.gain || a.dayIndex - b.dayIndex; });
+
+  /* Weakest dish first, so the best swaps land where the menu needs them most.
+     A dish is not suggested more than twice in a week, and not twice in one day,
+     so the manager gets a menu of changes rather than the same swap over and over. */
+  const MAX_REPEAT = 2;
+  const REPEAT_COST = 10;
+  pool.sort(function (a, b) { return a.base - b.base || a.dayIndex - b.dayIndex || a.key.localeCompare(b.key); });
+
+  pool.forEach(function (slot) {
+    const usedToday = perDay[slot.dayIndex] || {};
+    const usable = slot.cands.filter(function (c) { return (usage[c] || 0) < MAX_REPEAT; });
+    const ranked = (usable.length ? usable : slot.cands).slice().sort(function (x, y) {
+      const vx = scoreOf(x) - REPEAT_COST * (usage[x] || 0) - (usedToday[x] ? 6 : 0);
+      const vy = scoreOf(y) - REPEAT_COST * (usage[y] || 0) - (usedToday[y] ? 6 : 0);
+      return vy - vx || DISHES[x].price - DISHES[y].price || x.localeCompare(y);
+    });
+    const pick = ranked[0];
+    usage[pick] = (usage[pick] || 0) + 1;
+    usedToday[pick] = true;
+    perDay[slot.dayIndex] = usedToday;
+    slot.to = pick;
+  });
+
+  return pool.map(function (s) {
+    return {
+      key: s.key, day: s.day, dayIndex: s.dayIndex, meal: s.meal,
+      from: s.from, to: s.to, gain: scoreOf(s.to) - s.base,
+      extra: DISHES[s.to].price - DISHES[s.from].price,
+      accepted: state.swaps[s.key] === s.to
+    };
+  }).sort(function (a, b) { return b.gain - a.gain || a.dayIndex - b.dayIndex; });
+}
+
+/* An applied swap must be one the app is still suggesting, otherwise the week
+   totals would include a change the manager cannot see in the list. */
+function pruneSwaps() {
+  const valid = {};
+  suggestions().forEach(function (s) { valid[s.key] = s.to; });
+  let changed = false;
+  Object.keys(state.swaps).forEach(function (k) {
+    if (valid[k] !== state.swaps[k]) { delete state.swaps[k]; changed = true; }
+  });
+  if (changed) save();
 }
 
 function effectiveId(slot) {
@@ -252,6 +297,7 @@ function render() {
     b.setAttribute('aria-pressed', String(b.dataset.diet === state.diet));
   });
 
+  pruneSwaps();
   renderSwaps();
   renderMenu();
 }
@@ -323,7 +369,7 @@ function renderMenu() {
     }).join('');
     return '<section class="day">' +
       '<div class="day-head"><span class="day-name">' + day.day + '</span>' +
-      '<span class="day-stats">score <b>' + fmt(ds.before) + '</b> → <b>' + fmt(ds.after) + '</b> · ₹' + ds.costBefore + ' → ₹' + ds.costAfter + ' a plate</span></div>' +
+      '<span class="day-stats">score <b>' + fmt(ds.before) + '</b> → <b>' + fmt(ds.after) + '</b> · ₹' + ds.costBefore + ' → ₹' + ds.costAfter + ' a day</span></div>' +
       meals +
       '</section>';
   }).join('');
