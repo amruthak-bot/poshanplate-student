@@ -7,7 +7,7 @@
 <meta name="description" content="PoshanPlate for the mess manager: a week's menu scored out of 100 on protein, iron and fibre per rupee, weak dishes flagged, like-for-like swaps that score higher for the same or a little more money, and a before and after view of the week.">
 <meta name="theme-color" content="#faf6ef">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231e6b4f'/><circle cx='50' cy='50' r='26' fill='none' stroke='%23faf6ef' stroke-width='8'/><circle cx='50' cy='50' r='7' fill='%23e8a33d'/></svg>">
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <header class="site-top">
@@ -27,7 +27,7 @@
       <div class="score-block">
         <p class="score-label">Cost per plate</p>
         <p class="score-value">₹<span id="cost-before">0</span><span class="arrow" aria-hidden="true">→</span><span class="after">₹<span id="cost-after">0</span></span></p>
-        <p class="score-note" id="cost-note">typical Bengaluru prices</p>
+        <p class="score-note" id="cost-note">one meal’s dishes, typical Bengaluru prices</p>
       </div>
     </div>
     <div class="summary-actions">
@@ -39,6 +39,7 @@
       <input type="range" id="cap" min="0" max="20" step="5" value="10" aria-describedby="cap-help">
       <p class="hint" id="cap-help">A swap is only suggested if it scores higher and costs no more than this over the dish it replaces.</p>
     </div>
+    <p class="hint maths" id="maths-help">Poshan Score averages the dishes that are scored. Cost per plate is what one meal’s dishes add up to, curd and buttermilk included. Each day shows that day’s dish average and the day’s total.</p>
   </section>
 
   <div class="controls">
@@ -72,6 +73,6 @@
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
