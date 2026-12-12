@@ -10,8 +10,8 @@ This is the mess-manager side of PoshanPlate. It is a separate build in its own 
 
 - **Poshan Score.** Each dish scores 0 to 100 on how much of a per-meal target it covers: protein 18 g, iron 6.3 mg, fibre 12 g, weighted 40 / 30 / 30. The targets are one third of adult daily needs in ICMR-NIN 2020, with iron set for women aged 19 to 29.
 - **Weak signal.** Anything under 35 is flagged on the menu, so a manager can see the soft spots without reading numbers.
-- **Swaps.** For each weak dish, the app looks for a dish in the same category (rice for rice, side for side) that scores at least 8 points higher, costs no more than the allowance you set (default ₹10 a plate), and is not already in that meal. A veg dish only gets veg swaps. Curd rice, curd, buttermilk and fruit are never swapped.
-- **Before and after.** The week's average score and average cost per plate, plus per-day numbers, update as you apply swaps. Each swap is applied or undone on its own.
+- **Swaps.** For each weak dish, the app looks for a dish in the same category (rice for rice, side for side) that scores at least 8 points higher, costs no more than the allowance you set (default ₹10 a plate), and is not already in that meal. A veg dish only gets veg swaps. Curd rice, curd, buttermilk and fruit are never swapped. Weak dishes are worked through from the lowest score up, the best candidate wins, and no single dish is suggested more than twice in a week or twice in one day, so the list reads as a menu of changes rather than one swap repeated.
+- **Before and after.** The week's average dish score, the average cost of one meal, and per-day numbers, update as you apply swaps. Poshan Score averages the dishes that carry a score; cost per plate adds up the dish prices in a meal, extras included, so both numbers can be checked against the rows below them. Each swap is applied or undone on its own.
 - **Veg-only mode** hides non-veg dishes and their swaps; the numbers recompute on what is left.
 
 ## How the numbers are made
